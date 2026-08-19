@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PharmaFind - Dashboard{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#0D9488',
+                        'primary-light': '#14B8A6',
+                        accent: '#EC6761',
+                        bglight: '#F8FAFC'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Leaflet for map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        /* Sidebar Scrollbar Hide */
+        .hidden-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hidden-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+    <!-- Include global custom stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block head %}{% endblock %}
+</head>
+<body class="text-gray-800 antialiased min-h-screen bg-bglight flex">
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-30 hidden lg:hidden" onclick="closeSidebar()"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="main-sidebar" class="w-64 bg-white border-r border-gray-100 flex flex-col h-screen sticky top-0 z-40 flex-shrink-0 shadow-[4px_0_24px_-10px_rgba(0,0,0,0.05)] translate-x-[-100%] lg:translate-x-0 fixed lg:static transition-transform duration-300">
+        <!-- Logo Area -->
+        <div class="h-20 flex items-center px-6 border-b border-gray-100 gap-2 shrink-0">
+            <div class="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
+                <i class="fa-solid fa-pills text-xl"></i>
+            </div>
+            <span class="font-extrabold text-2xl text-gray-900 tracking-tight flex items-baseline">Pharma<span class="text-primary">Find</span></span>
+        </div>
+        
+        <!-- Navigation Links -->
+        <nav class="flex-grow py-6 flex flex-col gap-1.5 px-4 overflow-y-auto hidden-scrollbar">
+            <p class="px-4 text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">Main Menu</p>
+            
+            <a href="{{ url_for('dashboard') }}" class="px-4 py-3 rounded-xl flex items-center gap-3 text-gray-600 hover:bg-primary/5 hover:text-primary transition group {% if request.endpoint == 'dashboard' %}bg-primary/10 text-primary font-semibold shadow-sm border border-primary/20{% else %}font-medium{% endif %}">
+                <i class="fa-solid fa-house w-5 text-center transition-transform group-hover:scale-110"></i>
+                <span class="text-sm">Overview</span>
+            </a>
+            
+            <a href="{{ url_for('search') }}" class="px-4 py-3 rounded-xl flex items-center gap-3 text-gray-600 hover:bg-primary/5 hover:text-primary transition group {% if request.endpoint == 'search' %}bg-primary/10 text-primary font-semibold shadow-sm border border-primary/20{% else %}font-medium{% endif %}">
+                <i class="fa-solid fa-magnifying-glass-dollar w-5 text-center transition-transform group-hover:scale-110"></i>
+                <span class="text-sm">Search & Compare</span>
+            </a>
+            
+            <a href="{{ url_for('alternative') }}" class="px-4 py-3 rounded-xl flex items-center gap-3 text-gray-600 hover:bg-primary/5 hover:text-primary transition group {% if request.endpoint == 'alternative' %}bg-primary/10 text-primary font-semibold shadow-sm border border-primary/20{% else %}font-medium{% endif %}">
+                <i class="fa-solid fa-leaf w-5 text-center transition-transform group-hover:scale-110"></i>
+                <span class="text-sm">Alternatives</span>
+            </a>
+            
+            <a href="{{ url_for('symptoms') }}" class="px-4 py-3 rounded-xl flex items-center gap-3 text-gray-600 hover:bg-primary/5 hover:text-primary transition group {% if request.endpoint == 'symptoms' %}bg-primary/10 text-primary font-semibold shadow-sm border border-primary/20{% else %}font-medium{% endif %}">
+                <i class="fa-solid fa-robot w-5 text-center transition-transform group-hover:scale-110"></i>
+                <span class="text-sm">AI Symptom Checker</span>
+            </a>
+            
+            <a href="{{ url_for('map_view') }}" class="px-4 py-3 rounded-xl flex items-center gap-3 text-gray-600 hover:bg-primary/5 hover:text-primary transition group {% if request.endpoint == 'map_view' %}bg-primary/10 text-primary font-semibold shadow-sm border border-primary/20{% else %}font-medium{% endif %}">
+                <i class="fa-solid fa-map-location-dot w-5 text-center transition-transform group-hover:scale-110"></i>
+                <span class="text-sm">Retailer Locator</span>
+            </a>
+            
+            <a href="{{ url_for('analytics') }}" class="px-4 py-3 rounded-xl flex items-center gap-3 text-gray-600 hover:bg-primary/5 hover:text-primary transition group {% if request.endpoint == 'analytics' %}bg-primary/10 text-primary font-semibold shadow-sm border border-primary/20{% else %}font-medium{% endif %}">
+                <i class="fa-solid fa-chart-line w-5 text-center transition-transform group-hover:scale-110"></i>
+                <span class="text-sm">Analytics</span>
+            </a>
+        </nav>
+
+        <!-- Sidebar Bottom / Logout -->
+        <div class="p-6 border-t border-gray-100">
+            <div class="bg-gradient-to-br from-primary to-primary-light rounded-xl p-4 text-white shadow-md mb-6 relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-16 h-16 bg-white/20 rounded-full blur-md group-hover:scale-150 transition-transform duration-500"></div>
+                <h4 class="font-bold text-sm mb-1">PharmaFind Pro</h4>
+                <p class="text-xs text-white/80 mb-3">Get advanced pricing history & alerts</p>
+                <button class="w-full py-1.5 bg-white text-primary rounded-lg text-xs font-bold hover:bg-gray-50 transition shadow-sm">Upgrade Now</button>
+            </div>
+
+            <a href="{{ url_for('logout') }}" class="flex items-center gap-3 text-gray-500 hover:text-red-500 transition px-2 font-medium group">
+                <i class="fa-solid fa-arrow-right-from-bracket w-5 text-center transition-transform group-hover:-translate-x-1"></i>
+                <span class="text-sm">Logout</span>
+            </a>
+        </div>
+    </aside>
+
+    <!-- Main Content wrapper -->
+    <div class="flex-1 flex flex-col min-h-screen w-full overflow-hidden">
+
+        <!-- Top Navigation Bar -->
+        <header class="bg-white border-b border-gray-100 sticky top-0 z-30 shadow-sm flex-shrink-0">
+            <div class="px-6 lg:px-8 h-20 flex items-center justify-between gap-4 w-full">
+                <!-- Mobile Menu toggle -->
+                <button onclick="openSidebar()" class="text-gray-500 hover:text-primary lg:hidden bg-gray-50 p-2 rounded-lg border border-gray-200">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <!-- Logo for mobile (visible when sidebar hidden) -->
+                <span class="font-extrabold text-xl text-gray-900 tracking-tight flex items-baseline lg:hidden">Pharma<span class="text-primary">Find</span></span>
+
+                <!-- Search Bar -->
+                <div class="flex-1 max-w-2xl hidden sm:block">
+                    <form action="{{ url_for('search') }}" method="GET" class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="text" name="q" placeholder="Search medicines, pharmacies, or symptoms..." class="w-full bg-gray-50 border border-gray-200 text-gray-900 text-sm rounded-full focus:ring-2 focus:ring-primary focus:border-primary block pl-11 pr-4 py-2.5 transition-all shadow-inner">
+                        <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 bg-primary text-white text-xs font-bold px-4 py-1.5 rounded-full hover:bg-primary-light transition shadow-sm">Search</button>
+                    </form>
+                </div>
+
+                <!-- Right side: Location & Profile -->
+                <div class="flex items-center gap-6 flex-shrink-0 ml-auto">
+                    <!-- Location Status -->
+                    <div class="hidden md:flex items-center gap-2 text-gray-600 hover:text-primary cursor-pointer transition">
+                        <div class="w-8 h-8 rounded-full bg-gray-50 flex items-center justify-center border border-gray-100">
+                            <i class="fa-solid fa-location-dot text-primary"></i>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Location</span>
+                            <span class="text-sm font-semibold">{% if session.lat %}{{ session.lat|round(2) }}, {{ session.lng|round(2) }}{% else %}Not Set{% endif %}</span>
+                        </div>
+                    </div>
+
+                    <div class="h-8 w-px bg-gray-200 hidden md:block"></div>
+
+                    <!-- User Profile -->
+                    <div class="flex items-center gap-3">
+                        <div class="hidden lg:block text-right">
+                            <p class="text-sm font-bold text-gray-900 leading-none">Hi, {{ current_user.name.split()[0] }}! 👋</p>
+                            <a href="{{ url_for('logout') }}" class="text-[11px] text-gray-400 hover:text-red-500 font-medium mt-1 inline-block uppercase tracking-wider">Logout</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-grow w-full overflow-y-auto p-6 lg:p-10">
+            {% block dashboard_content %}{% endblock %}
+        </main>
+    </div>
+
+    {% block scripts %}{% endblock %}
+
+    <script>
+        function openSidebar() {
+            document.getElementById('main-sidebar').classList.remove('translate-x-[-100%]');
+            document.getElementById('sidebar-overlay').classList.remove('hidden');
+        }
+        function closeSidebar() {
+            document.getElementById('main-sidebar').classList.add('translate-x-[-100%]');
+            document.getElementById('sidebar-overlay').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>

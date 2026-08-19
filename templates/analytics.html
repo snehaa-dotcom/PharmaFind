@@ -1,0 +1,404 @@
+{% extends 'dashboard_base.html' %}
+{% block title %}Analytics - PharmaFind{% endblock %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ── Stat Cards ── */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; margin-bottom: 28px; }
+.stat-card {
+    border-radius: 20px; padding: 22px 20px; color: #fff; position: relative;
+    overflow: hidden; cursor: default; transition: transform 0.25s, box-shadow 0.25s;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.12);
+}
+.stat-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(0,0,0,0.18); }
+.stat-card::before {
+    content: ''; position: absolute; top: -20px; right: -20px;
+    width: 90px; height: 90px; border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+}
+.stat-card::after {
+    content: ''; position: absolute; bottom: -30px; right: 20px;
+    width: 60px; height: 60px; border-radius: 50%;
+    background: rgba(255,255,255,0.08);
+}
+.stat-icon { font-size: 28px; margin-bottom: 10px; display: block; }
+.stat-value { font-size: 32px; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+.stat-label { font-size: 12px; font-weight: 600; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.05em; }
+.stat-sub { font-size: 11px; opacity: 0.75; margin-top: 4px; }
+.g-blue   { background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%); }
+.g-teal   { background: linear-gradient(135deg, #0D9488 0%, #0369a1 100%); }
+.g-pink   { background: linear-gradient(135deg, #ec4899 0%, #be185d 100%); }
+.g-orange { background: linear-gradient(135deg, #f97316 0%, #c2410c 100%); }
+.g-purple { background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); }
+.g-green  { background: linear-gradient(135deg, #22c55e 0%, #15803d 100%); }
+.g-red    { background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); }
+.g-yellow { background: linear-gradient(135deg, #eab308 0%, #a16207 100%); }
+
+/* ── Charts grid ── */
+.charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; margin-bottom: 28px; }
+.charts-grid .full-col { grid-column: 1 / -1; }
+.chart-card {
+    background: #fff; border-radius: 20px; padding: 24px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06); border: 1px solid #f1f5f9;
+    transition: box-shadow 0.25s;
+}
+.chart-card:hover { box-shadow: 0 8px 32px rgba(0,0,0,0.1); }
+.chart-title { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.chart-title h3 { font-size: 15px; font-weight: 800; color: #0f172a; margin: 0; }
+.chart-icon { width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.chart-canvas-wrap { position: relative; height: 260px; }
+
+/* ── Insights ── */
+.insights-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 28px; }
+.insight-card {
+    border-radius: 14px; padding: 16px 18px;
+    display: flex; align-items: flex-start; gap: 14px;
+    border: 1.5px solid; transition: transform 0.2s;
+}
+.insight-card:hover { transform: translateY(-2px); }
+.insight-icon { font-size: 22px; flex-shrink: 0; margin-top: 2px; }
+.insight-text { font-size: 13px; font-weight: 600; color: #1e293b; line-height: 1.5; }
+.insight-time { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+.ins-blue   { background: #eff6ff; border-color: #bfdbfe; }
+.ins-green  { background: #f0fdf4; border-color: #bbf7d0; }
+.ins-orange { background: #fff7ed; border-color: #fed7aa; }
+.ins-pink   { background: #fdf2f8; border-color: #f9a8d4; }
+.ins-purple { background: #f5f3ff; border-color: #ddd6fe; }
+.ins-red    { background: #fff1f2; border-color: #fecdd3; }
+
+/* ── Section header ── */
+.section-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.section-hdr h2 { font-size: 18px; font-weight: 800; color: #0f172a; display: flex; align-items: center; gap: 8px; }
+.badge-live { background: #dcfce7; color: #16a34a; font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 20px; display: flex; align-items: center; gap: 4px; }
+.badge-live::before { content:''; width:6px; height:6px; background:#16a34a; border-radius:50%; display:inline-block; animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+@media (max-width: 768px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .stat-grid { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+
+<!-- ── Page Header ── -->
+<div style="margin-bottom:24px;">
+    <h1 style="font-size:26px;font-weight:900;color:#0f172a;margin-bottom:0;">
+        <i class="fas fa-chart-line" style="color:#0D9488;"></i> Analytics Dashboard
+    </h1>
+</div>
+
+
+
+
+
+<!-- ── Charts ── -->
+<div class="section-hdr"><h2><i class="fas fa-chart-bar" style="color:#3b82f6;"></i> Data Visualizations</h2></div>
+<div class="charts-grid">
+
+    <!-- Price Range per Medicine (bar) -->
+    <div class="chart-card">
+        <div class="chart-title">
+            <div class="chart-icon" style="background:#fff7ed;"><i class="fas fa-indian-rupee-sign" style="color:#f97316;"></i></div>
+            <h3>Medicine Price Ranges</h3>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chartPrice"></canvas></div>
+    </div>
+
+    <!-- Avg Price Monthly Trend (line) -->
+    <div class="chart-card">
+        <div class="chart-title">
+            <div class="chart-icon" style="background:#f0fdf4;"><i class="fas fa-chart-line" style="color:#22c55e;"></i></div>
+            <h3>Avg Price Trend (6 months)</h3>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chartTrend"></canvas></div>
+    </div>
+
+    <!-- Top Stocked Pharmacies (horizontal bar) -->
+    <div class="chart-card">
+        <div class="chart-title">
+            <div class="chart-icon" style="background:#f5f3ff;"><i class="fas fa-store" style="color:#8b5cf6;"></i></div>
+            <h3>Top Stocked Pharmacies</h3>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chartPharmacies"></canvas></div>
+    </div>
+
+    <!-- Inventory Doughnut -->
+    <div class="chart-card">
+        <div class="chart-title">
+            <div class="chart-icon" style="background:#fff1f2;"><i class="fas fa-boxes-stacked" style="color:#ef4444;"></i></div>
+            <h3>Inventory Status</h3>
+        </div>
+        <div class="chart-canvas-wrap"><canvas id="chartInventory"></canvas></div>
+    </div>
+
+    <!-- Medicine Types (polar area) full col -->
+    <div class="chart-card full-col">
+        <div class="chart-title">
+            <div class="chart-icon" style="background:#fef9c3;"><i class="fas fa-pills" style="color:#eab308;"></i></div>
+            <h3>Medicine Category Distribution</h3>
+        </div>
+        <div class="chart-canvas-wrap" style="height:220px;"><canvas id="chartTypes"></canvas></div>
+    </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.color = '#64748b';
+const PALETTE = ['#3b82f6','#ec4899','#f97316','#22c55e','#8b5cf6','#0D9488','#eab308','#ef4444'];
+
+function animateCount(el, target, prefix='', suffix='') {
+    let start = 0, step = Math.ceil(target / 40);
+    const timer = setInterval(() => {
+        start = Math.min(start + step, target);
+        el.textContent = prefix + start.toLocaleString() + suffix;
+        if (start >= target) clearInterval(timer);
+    }, 30);
+}
+
+/* ── Stat Cards ── */
+const CARD_DEFS = [
+    { key: 'total_medicines',  icon: '💊', label: 'Total Medicines',   cls: 'g-blue',   suffix: '',  sub: 'In database' },
+    { key: 'total_pharmacies', icon: '🏪', label: 'Nearby Pharmacies', cls: 'g-teal',   suffix: '',  sub: 'Across area' },
+    { key: 'total_searches',   icon: '🔍', label: 'Total Searches',    cls: 'g-pink',   suffix: '',  sub: 'All time' },
+    { key: 'active_users',     icon: '👥', label: 'Active Users',      cls: 'g-orange', suffix: '',  sub: 'Right now' },
+    { key: 'most_searched',    icon: '🔥', label: 'Most Searched',     cls: 'g-purple', text: true,  sub: 'Medicine today' },
+    { key: 'most_available',   icon: '✅', label: 'Most Available',    cls: 'g-green',  text: true,  sub: 'Widest stock' },
+    { key: 'cheapest_name',    icon: '💸', label: 'Cheapest Today',    cls: 'g-red',    text: true,  sub: 'Best deal' },
+    { key: 'cheapest_price',   icon: '📉', label: 'Lowest Price',      cls: 'g-yellow', prefix: '₹', sub: 'In stock now' },
+];
+
+fetch('/api/analytics/summary')
+    .then(r => r.json())
+    .then(d => {
+        const grid = document.getElementById('stat-grid');
+        const flat = {
+            ...d,
+            cheapest_name:  d.cheapest_medicine?.name  || '—',
+            cheapest_price: d.cheapest_medicine?.price || 0,
+        };
+        grid.innerHTML = CARD_DEFS.map((c, i) => {
+            const val = flat[c.key];
+            const displayVal = c.text ? (val || '—') : (c.prefix || '') + (parseFloat(val)||0).toFixed(c.prefix ? 2 : 0) + (c.suffix || '');
+            return `<div class="stat-card ${c.cls}" style="animation:fadeInUp 0.4s ease ${i*0.07}s both;">
+                <span class="stat-icon">${c.icon}</span>
+                <div class="stat-value" id="sv-${i}">${displayVal}</div>
+                <div class="stat-label">${c.label}</div>
+                <div class="stat-sub">${c.sub}</div>
+            </div>`;
+        }).join('');
+        // animate numbers
+        CARD_DEFS.forEach((c, i) => {
+            if (!c.text) {
+                const el = document.getElementById(`sv-${i}`);
+                const val = parseFloat(flat[c.key]) || 0;
+                if (el && val) animateCount(el, Math.round(val), c.prefix||'', c.suffix||'');
+            }
+        });
+        buildInsights(d);
+    });
+
+/* ── Insights ── */
+function buildInsights(d) {
+    const insights = [
+        { cls:'ins-blue',   icon:'📊', text: `<b>${d.most_searched}</b> is the most searched medicine on PharmaFind right now.`, time:'Just now' },
+        { cls:'ins-green',  icon:'✅', text: `<b>${d.most_available}</b> has the widest pharmacy availability in your area.`, time:'Today' },
+        { cls:'ins-orange', icon:'💰', text: `Lowest price found: <b>₹${d.cheapest_medicine?.price?.toFixed(2) || '—'}</b> for <b>${d.cheapest_medicine?.name || '—'}</b>.`, time:'Live' },
+        { cls:'ins-purple', icon:'🤖', text: `AI detected <b>${d.active_users}</b> active users searching for medicines right now.`, time:'Live' },
+        { cls:'ins-pink',   icon:'📈', text: `Search activity is <b>trending upward</b> — ${d.total_searches} total searches logged.`, time:'This week' },
+        { cls:'ins-red',    icon:'⚠️', text: `Stock alert: some medicines showing <b>limited availability</b> in nearby pharmacies.`, time:'Today' },
+    ];
+    document.getElementById('insights-grid').innerHTML = insights.map(ins => `
+        <div class="insight-card ${ins.cls}">
+            <span class="insight-icon">${ins.icon}</span>
+            <div>
+                <div class="insight-text">${ins.text}</div>
+                <div class="insight-time"><i class="fas fa-clock" style="font-size:9px;"></i> ${ins.time}</div>
+            </div>
+        </div>`).join('');
+}
+
+/* ── Charts ── */
+fetch('/api/analytics/search-trends')
+    .then(r => r.json())
+    .then(d => {
+        // 1. Most Searched (horizontal bar)
+        new Chart(document.getElementById('chartSearch'), {
+            type: 'bar',
+            data: {
+                labels: d.top_medicines.labels,
+                datasets: [{
+                    label: 'Searches',
+                    data: d.top_medicines.counts,
+                    backgroundColor: PALETTE,
+                    borderRadius: 8,
+                    borderSkipped: false,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: '#f1f5f9' }, ticks: { font: { weight: '600' } } },
+                    y: { grid: { display: false }, ticks: { font: { weight: '700', size: 11 } } }
+                }
+            }
+        });
+
+        // 2. Daily Activity (line)
+        new Chart(document.getElementById('chartDaily'), {
+            type: 'line',
+            data: {
+                labels: d.daily_activity.map(x => x.day),
+                datasets: [{
+                    label: 'Searches',
+                    data: d.daily_activity.map(x => x.count),
+                    borderColor: '#ec4899',
+                    backgroundColor: 'rgba(236,72,153,0.1)',
+                    fill: true, tension: 0.45,
+                    pointBackgroundColor: '#ec4899',
+                    pointRadius: 5, pointHoverRadius: 7,
+                    borderWidth: 2.5,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    });
+
+fetch('/api/analytics/price-trends')
+    .then(r => r.json())
+    .then(d => {
+        // 3. Price Range (grouped bar)
+        new Chart(document.getElementById('chartPrice'), {
+            type: 'bar',
+            data: {
+                labels: d.per_medicine.labels,
+                datasets: [
+                    { label: 'Min ₹', data: d.per_medicine.min, backgroundColor: 'rgba(34,197,94,0.7)', borderRadius: 6 },
+                    { label: 'Avg ₹', data: d.per_medicine.avg, backgroundColor: 'rgba(249,115,22,0.8)', borderRadius: 6 },
+                    { label: 'Max ₹', data: d.per_medicine.max, backgroundColor: 'rgba(239,68,68,0.7)', borderRadius: 6 },
+                ]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { font: { weight: '700' }, boxWidth: 12 } } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { callback: v => '₹' + v } },
+                    x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+                }
+            }
+        });
+
+        // 4. Monthly Trend (curved line)
+        new Chart(document.getElementById('chartTrend'), {
+            type: 'line',
+            data: {
+                labels: d.monthly_trend.labels,
+                datasets: [{
+                    label: 'Avg Price (₹)',
+                    data: d.monthly_trend.values,
+                    borderColor: '#22c55e',
+                    backgroundColor: 'rgba(34,197,94,0.12)',
+                    fill: true, tension: 0.5,
+                    pointBackgroundColor: '#22c55e',
+                    pointRadius: 6, pointHoverRadius: 9,
+                    borderWidth: 3,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { grid: { color: '#f1f5f9' }, ticks: { callback: v => '₹' + v } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    });
+
+fetch('/api/analytics/pharmacy-stats')
+    .then(r => r.json())
+    .then(d => {
+        // 5. Top Pharmacies (horizontal bar)
+        new Chart(document.getElementById('chartPharmacies'), {
+            type: 'bar',
+            data: {
+                labels: d.top_pharmacies.labels,
+                datasets: [{
+                    label: 'Medicines in Stock',
+                    data: d.top_pharmacies.counts,
+                    backgroundColor: ['#8b5cf6','#6d28d9','#7c3aed','#5b21b6','#4c1d95','#a78bfa'],
+                    borderRadius: 8, borderSkipped: false,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: '#f1f5f9' }, beginAtZero: true },
+                    y: { grid: { display: false }, ticks: { font: { weight: '700', size: 10 } } }
+                }
+            }
+        });
+
+        // 6. Inventory Doughnut
+        new Chart(document.getElementById('chartInventory'), {
+            type: 'doughnut',
+            data: {
+                labels: ['In Stock', 'Low Stock', 'Out of Stock'],
+                datasets: [{
+                    data: [d.inventory.in_stock, d.inventory.low_stock, d.inventory.out_of_stock],
+                    backgroundColor: ['#22c55e','#eab308','#ef4444'],
+                    borderWidth: 0,
+                    hoverOffset: 8,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                cutout: '65%',
+                plugins: { legend: { position: 'bottom', labels: { font: { weight: '700' }, boxWidth: 12, padding: 14 } } }
+            }
+        });
+
+        // 7. Medicine Types (polar area)
+        new Chart(document.getElementById('chartTypes'), {
+            type: 'polarArea',
+            data: {
+                labels: d.medicine_types.map(x => x.label),
+                datasets: [{
+                    data: d.medicine_types.map(x => x.count),
+                    backgroundColor: PALETTE.map(c => c + 'cc'),
+                    borderWidth: 0,
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { position: 'right', labels: { font: { weight: '700' }, boxWidth: 14, padding: 12 } } },
+                scales: { r: { grid: { color: '#f1f5f9' }, ticks: { display: false } } }
+            }
+        });
+    });
+</script>
+
+<style>
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+{% endblock %}

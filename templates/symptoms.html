@@ -1,0 +1,46 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Symptom Checker - PharmaFind{% endblock %}
+
+{% block dashboard_content %}
+<div style="margin-bottom: 3rem;">
+    <h1 style="font-size: 2rem; margin-bottom: 0.5rem;">AI Symptom Checker</h1>
+    <p style="color: var(--text-muted);">Describe your symptoms to get potential medicine recommendations.</p>
+</div>
+
+<div class="glass-card" style="margin-bottom: 3rem; background: linear-gradient(135deg, rgba(255,255,255,0.8) 0%, rgba(0,128,128,0.05) 100%);">
+    <h3 style="margin-bottom: 1.5rem;"><i class="fas fa-stethoscope" style="color: var(--primary); margin-right: 10px;"></i> How are you feeling?</h3>
+    <form action="{{ url_for('symptoms') }}" method="POST">
+        <textarea name="symptoms" rows="4" style="width: 100%; border: 1px solid var(--glass-border); border-radius: 15px; padding: 1.5rem; outline: none; font-size: 1.1rem; margin-bottom: 1.5rem; font-family: inherit;" placeholder="e.g. I have a severe headache, mild fever, and a sore throat since yesterday morning...">{{ query }}</textarea>
+        <button type="submit" class="btn btn-primary" style="width: 100%; font-size: 1.1rem; padding: 1rem;">Check Potential Medicines</button>
+    </form>
+    <p style="font-size: 0.8rem; color: var(--accent); margin-top: 1rem; text-align: center;">
+        <i class="fas fa-exclamation-triangle"></i> Disclaimer: This is an AI-powered tool. Not a substitute for professional medical advice.
+    </p>
+</div>
+
+{% if query %}
+    <h3 style="margin-bottom: 1.5rem;">Results for: <span style="color: var(--primary);">"{{ query }}"</span></h3>
+    {% if suggestions %}
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+            {% for med in suggestions %}
+                <div class="glass-card">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                        <h4 style="font-size: 1.2rem;">{{ med.name }}</h4>
+                        <span style="font-size: 0.75rem; background: rgba(0, 128, 128, 0.1); color: var(--primary); padding: 4px 10px; border-radius: 20px; font-weight: 700;">Matched</span>
+                    </div>
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">{{ med.salt_composition }}</p>
+                    <p style="font-size: 0.9rem; line-height: 1.6; margin-bottom: 1.5rem; color: var(--secondary);">{{ med.symptoms_treated }}</p>
+                    <a href="{{ url_for('dashboard') }}?q={{ med.name }}" class="btn" style="width: 100%; border: 1px solid var(--primary); color: var(--primary); background: transparent;">Find Lowest Price</a>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="glass-card" style="text-align: center; padding: 4rem;">
+            <i class="fas fa-search-minus" style="font-size: 3rem; color: var(--text-muted); opacity: 0.3; margin-bottom: 1rem;"></i>
+            <p style="color: var(--text-muted);">We couldn't find exact matches for those symptoms in our current database.</p>
+            <p style="font-size: 0.9rem; margin-top: 1rem;">Please try broader keywords or consult a doctor.</p>
+        </div>
+    {% endif %}
+{% endif %}
+{% endblock %}

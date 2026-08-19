@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+
+{% block title %}PharmaFind - Find The Best Medicine Prices Near You{% endblock %}
+
+{% block body_content %}
+<!-- Navbar -->
+<nav class="bg-white border-b border-gray-100 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-20 items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
+                    <i class="fa-solid fa-pills text-xl"></i>
+                </div>
+                <span class="font-extrabold text-2xl text-gray-900 tracking-tight">Pharma<span
+                        class="text-primary">Find</span></span>
+            </div>
+            <div class="hidden md:flex items-center space-x-8">
+                <a href="{{ url_for('login') }}" class="text-gray-600 hover:text-primary font-medium transition">Login</a>
+                <a href="{{ url_for('register') }}" class="bg-primary text-white px-6 py-2.5 rounded-full font-bold hover:bg-primary/90 transition shadow-md">Sign Up</a>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- Hero Section -->
+<section class="relative bg-[#FFF9F4] py-12 lg:py-20 overflow-hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div class="grid lg:grid-cols-2 gap-12 items-center">
+            <div>
+                <h1 class="text-5xl lg:text-6xl font-extrabold text-gray-900 leading-tight mb-4">
+                    Your Health, <span class="text-primary">Simplified.</span>
+                </h1>
+                <p class="text-2xl font-bold text-slate-700 mb-6" style="font-family: 'Outfit', sans-serif;">
+                    Find the <span class="bg-primary/10 px-2 py-0.5 rounded-lg text-primary">best price medicine</span> near you
+                </p>
+                <p class="text-lg text-gray-600 mb-8 leading-relaxed">
+                    Compare medicine prices across local pharmacies, find generic alternatives, and consult our AI
+                    symptom checker - all in one place.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <a href="{{ url_for('register') }}"
+                        class="bg-primary text-white px-8 py-4 rounded-full font-bold text-center hover:bg-primary/90 transition shadow-xl text-lg">
+                        Start Finding Medicines
+                    </a>
+                    <a href="#features"
+                        class="bg-white text-gray-700 px-8 py-4 rounded-full font-bold text-center border border-gray-200 hover:bg-gray-50 transition shadow-md text-lg">
+                        Learn More
+                    </a>
+                </div>
+            </div>
+            <div class="relative">
+                <img src="{{ url_for('static', filename='img/hero-illustration.png') }}" alt="Healthcare Illustration"
+                    class="w-full relative z-10">
+                <div class="absolute -top-10 -right-10 w-64 h-64 bg-primary/5 rounded-full blur-3xl"></div>
+                <div class="absolute -bottom-10 -left-10 w-64 h-64 bg-secondary/10 rounded-full blur-3xl"></div>
+            </div>
+        </div>
+    </div>
+</section>
+
+
+<!-- Core Features -->
+<section id="features" class="py-16 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-16">
+            <h2 class="text-4xl font-extrabold text-gray-900 mb-4">Core Features</h2>
+            <p class="text-xl text-gray-600 max-w-2xl mx-auto">Comprehensive healthcare tools at your fingertips, designed for your convenience.</p>
+        </div>
+        <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
+            <!-- Price Comparison -->
+            <div class="bg-[#FFF9F4] p-8 rounded-3xl border border-gray-100 hover:shadow-xl transition-all group">
+                <div class="w-14 h-14 bg-primary/10 rounded-2xl flex items-center justify-center text-primary mb-6 group-hover:bg-primary group-hover:text-white transition-colors">
+                    <i class="fa-solid fa-pills text-2xl"></i>
+                </div>
+                <h3 class="font-bold text-xl mb-3 text-gray-900">Price Comparison</h3>
+                <p class="text-gray-600 leading-relaxed">Search and compare medicine prices across verified local pharmacies instantly.</p>
+            </div>
+            <!-- Alternative Suggestions -->
+            <div class="bg-[#FFF9F4] p-8 rounded-3xl border border-gray-100 hover:shadow-xl transition-all group">
+                <div class="w-14 h-14 bg-secondary/10 rounded-2xl flex items-center justify-center text-secondary mb-6 group-hover:bg-secondary group-hover:text-white transition-colors">
+                    <i class="fa-solid fa-exchange-alt text-2xl"></i>
+                </div>
+                <h3 class="font-bold text-xl mb-3 text-gray-900">Generic Alternatives</h3>
+                <p class="text-gray-600 leading-relaxed">Find generic alternatives based on salt composition to save more on your bills.</p>
+            </div>
+            <!-- AI Symptom Checker -->
+            <div class="bg-[#FFF9F4] p-8 rounded-3xl border border-gray-100 hover:shadow-xl transition-all group">
+                <div class="w-14 h-14 bg-accent/10 rounded-2xl flex items-center justify-center text-accent mb-6 group-hover:bg-accent group-hover:text-white transition-colors">
+                    <i class="fa-solid fa-stethoscope text-2xl"></i>
+                </div>
+                <h3 class="font-bold text-xl mb-3 text-gray-900">AI Symptom Checker</h3>
+                <p class="text-gray-600 leading-relaxed">Consult our intelligent checker to identify potential health issues and remedies.</p>
+            </div>
+            <!-- Retailer Locator -->
+            <div class="bg-[#FFF9F4] p-8 rounded-3xl border border-gray-100 hover:shadow-xl transition-all group">
+                <div class="w-14 h-14 bg-success/10 rounded-2xl flex items-center justify-center text-success mb-6 group-hover:bg-success group-hover:text-white transition-colors">
+                    <i class="fa-solid fa-map-marker-alt text-2xl"></i>
+                </div>
+                <h3 class="font-bold text-xl mb-3 text-gray-900">Retailer Locator</h3>
+                <p class="text-gray-600 leading-relaxed">Locate the nearest pharmacies on an interactive map with real-time distance.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works -->
+<section id="how-it-works" class="py-16 bg-bglight">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="text-center mb-16">
+            <h2 class="text-4xl font-extrabold text-gray-900 mb-4">How It Works</h2>
+            <p class="text-xl text-gray-600">Get your medicines at the best prices in three simple steps.</p>
+        </div>
+        <div class="grid md:grid-cols-3 gap-12 relative">
+            <!-- Step 1 -->
+            <div class="text-center relative z-10">
+                <div class="w-20 h-20 bg-white rounded-full shadow-lg flex items-center justify-center mx-auto mb-8 text-3xl font-bold text-primary border-4 border-primary/20">1</div>
+                <h3 class="font-bold text-2xl mb-4">Search</h3>
+                <p class="text-gray-600 text-lg">Enter the name of the medicine you're looking for in our search engine.</p>
+            </div>
+            <!-- Step 2 -->
+            <div class="text-center relative z-10">
+                <div class="w-20 h-20 bg-white rounded-full shadow-lg flex items-center justify-center mx-auto mb-8 text-3xl font-bold text-primary border-4 border-primary/20">2</div>
+                <h3 class="font-bold text-2xl mb-4">Compare</h3>
+                <p class="text-gray-600 text-lg">View multiple store prices and locations instantly on your dashboard map.</p>
+            </div>
+            <!-- Step 3 -->
+            <div class="text-center relative z-10">
+                <div class="w-20 h-20 bg-white rounded-full shadow-lg flex items-center justify-center mx-auto mb-8 text-3xl font-bold text-primary border-4 border-primary/20">3</div>
+                <h3 class="font-bold text-2xl mb-4">Save</h3>
+                <p class="text-gray-600 text-lg">Choose the best deal, head to the store, and save money on your healthcare.</p>
+            </div>
+            <!-- Connector Line (Desktop) -->
+            <div class="hidden lg:block absolute top-10 left-1/2 -translate-x-1/2 w-2/3 h-0.5 bg-primary/10 -z-10"></div>
+        </div>
+    </div>
+</section>
+
+<!-- Statistics -->
+<section class="py-20 bg-white">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+            <div>
+                <p class="text-4xl font-extrabold text-primary mb-2">50k+</p>
+                <p class="text-gray-500 font-medium">Active Users</p>
+            </div>
+            <div>
+                <p class="text-4xl font-extrabold text-primary mb-2">1,200+</p>
+                <p class="text-gray-500 font-medium">Verified Pharmacies</p>
+            </div>
+            <div>
+                <p class="text-4xl font-extrabold text-primary mb-2">24/7</p>
+                <p class="text-gray-500 font-medium">AI Support</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Footer -->
+<footer class="bg-gray-900 text-white py-16">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-12 border-b border-gray-800 pb-12 mb-12">
+            <div class="col-span-1 md:col-span-1">
+                <div class="flex items-center gap-2 mb-6">
+                    <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white">
+                        <i class="fa-solid fa-pills"></i>
+                    </div>
+                    <span class="font-extrabold text-xl tracking-tight">Pharma<span
+                            class="text-primary">Find</span></span>
+                </div>
+                <p class="text-gray-400 leading-relaxed">Making healthcare accessible and transparent by connecting you
+                    to the best medicine prices instantly.</p>
+            </div>
+            <div>
+                <h4 class="font-bold mb-6">Features</h4>
+                <ul class="space-y-4 text-gray-400">
+                    <li><a href="#" class="hover:text-primary transition">Price Compare</a></li>
+                    <li><a href="#" class="hover:text-primary transition">Store Locator</a></li>
+                    <li><a href="#" class="hover:text-primary transition">AI Checker</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="font-bold mb-6">Company</h4>
+                <ul class="space-y-4 text-gray-400">
+                    <li><a href="#" class="hover:text-primary transition">About Us</a></li>
+                    <li><a href="#" class="hover:text-primary transition">Privacy Policy</a></li>
+                    <li><a href="#" class="hover:text-primary transition">Terms of Service</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="font-bold mb-6">Contact</h4>
+                <p class="text-gray-400 leading-relaxed">support@pharmafind.com<br>1-800-PHARMA-1</p>
+            </div>
+        </div>
+        <p class="text-center text-gray-500 text-sm">© 2026 PharmaFind Healthcare Hub. All rights reserved.</p>
+    </div>
+</footer>
+{% endblock %}

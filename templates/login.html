@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Login - PharmaFind{% endblock %}
+
+{% block head %}
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+    body { 
+        font-family: 'Poppins', sans-serif !important; 
+        background-color: #EAF4F3 !important; 
+    }
+    .input-shadow { box-shadow: 0 4px 20px rgba(0,0,0,0.02); }
+    .bg-main-gradient { background: #4DBEA8; }
+</style>
+{% endblock %}
+
+{% block body_content %}
+<!-- Background Circles -->
+<div class="fixed -top-[20%] -left-[10%] w-[50vw] h-[50vw] rounded-full bg-[#D9F0EC] z-0 pointer-events-none"></div>
+<div class="fixed -bottom-[30%] -right-[10%] w-[70vw] h-[70vw] rounded-full bg-[#D9F0EC] z-0 pointer-events-none"></div>
+<div class="fixed -bottom-[10%] -right-[5%] w-[40vw] h-[40vw] rounded-full bg-[#C9EBE6] bg-opacity-70 z-0 pointer-events-none"></div>
+
+<div class="min-h-screen relative flex items-center justify-center p-4 lg:p-10 overflow-hidden z-10 w-full">
+    
+    <!-- Main Card -->
+    <div class="w-full max-w-[1100px] bg-white rounded-[32px] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.08)] relative flex flex-col min-h-[650px]">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-center px-10 md:px-14 py-8 relative z-20">
+            <div class="flex items-center gap-14">
+                <!-- Logo -->
+                <div class="w-10 h-10 border-[1.5px] border-[#8ACEC4] rounded-lg flex items-center justify-center">
+                    <div class="text-[#8ACEC4] text-2xl font-light leading-none mb-1">+</div>
+                </div>
+                
+                <!-- Nav -->
+                <nav class="hidden md:flex gap-10 text-[13px] font-medium tracking-wide">
+                    <a href="#" class="text-[#849C9F] hover:text-[#4DBEA8] transition-colors">About US</a>
+                    <a href="#" class="text-[#849C9F] hover:text-[#4DBEA8] transition-colors">Contact US</a>
+                </nav>
+            </div>
+        </header>
+
+        <!-- Content Area -->
+        <div class="flex flex-1 w-full relative">
+            
+            <!-- Left: Form Section -->
+            <div class="w-full lg:w-[48%] flex flex-col items-center justify-center px-10 sm:px-16 pb-16 relative z-20">
+                
+                <!-- Tabs -->
+                <div class="flex w-full max-w-[340px] mb-12 relative border-b-2 border-slate-100/60">
+                    <a href="{{ url_for('login') }}" class="w-1/2 text-center pb-4 text-[22px] font-semibold text-[#085E7D] relative">
+                        Login
+                        <div class="absolute -bottom-[2px] left-0 w-full h-[3px] rounded-full bg-[#4DBEA8]"></div>
+                    </a>
+                    <a href="{{ url_for('register') }}" class="w-1/2 text-center pb-4 text-[22px] font-medium text-[#D1DDDC] hover:text-[#A1B2B0] transition-colors">
+                        Sign up
+                    </a>
+                </div>
+
+                <!-- Flash Messages -->
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="w-full max-w-[340px] mb-4 px-4 py-3 rounded-2xl text-sm font-semibold
+                                {% if category == 'error' %}bg-red-50 text-red-700 border border-red-200{% else %}bg-emerald-50 text-emerald-700 border border-emerald-200{% endif %}">
+                                <i class="fas {% if category == 'error' %}fa-exclamation-circle{% else %}fa-check-circle{% endif %} mr-2"></i>{{ message }}
+                            </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <!-- Form -->
+                <form action="{{ url_for('login') }}" method="POST" class="w-full max-w-[340px]" style="display: grid; grid-template-columns: 1fr; gap: 24px;">
+                    
+                    <div class="relative group">
+                        <div class="absolute left-6 top-1/2 -translate-y-1/2 w-[18px] h-[18px] rounded-full border-[2px] border-[#7FD0C2] flex items-center justify-center">
+                            <div class="w-[7px] h-[7px] rounded-full bg-[#7FD0C2]"></div>
+                        </div>
+                        <input type="text" name="email" required placeholder="Email or phone number"
+                            class="w-full pl-[60px] pr-6 py-[18px] rounded-[100px] border-[1.5px] border-gray-100 bg-[#FCFDFD] input-shadow text-[14px] text-[#2C414A] font-medium placeholder:text-[#8AA1A8] placeholder:font-medium focus:outline-none focus:border-[#7FD0C2] transition-colors">
+                    </div>
+
+                    <div class="relative group">
+                        <div class="absolute left-6 top-1/2 -translate-y-1/2 w-[18px] h-[18px] rounded-full border-[2px] border-[#7FD0C2] flex items-center justify-center">
+                            <i class="fa-solid fa-lock text-[8px] text-[#7FD0C2]"></i>
+                        </div>
+                        <input type="password" name="password" required placeholder="Password"
+                            class="w-full pl-[60px] pr-6 py-[18px] rounded-[100px] border-[1.5px] border-gray-100 bg-[#FCFDFD] input-shadow text-[14px] text-[#2C414A] font-medium placeholder:text-[#8AA1A8] placeholder:font-medium focus:outline-none focus:border-[#7FD0C2] transition-colors">
+                    </div>
+
+                    <div class="flex items-center justify-between pt-6 pl-2 pr-1">
+                        <a href="#" class="text-[13px] font-medium text-[#849C9F] hover:text-[#085E7D] transition-colors tracking-wide">Forgot your password?</a>
+                        <button type="submit" class="bg-main-gradient text-white px-10 py-[14px] rounded-[100px] text-[13px] font-semibold tracking-wide hover:shadow-lg hover:shadow-teal-500/20 hover:-translate-y-0.5 transition-all">
+                            Login
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Right: Illustration Section -->
+            <div class="hidden lg:flex w-[52%] relative items-center justify-center overflow-hidden rounded-br-[32px] bg-[#F1FAFA]">
+                <!-- Background Graphic inner circles -->
+                <div class="absolute top-1/2 right-[-10%] -translate-y-1/2 w-[900px] h-[900px] rounded-full bg-[#CEEFEA]"></div>
+                <div class="absolute top-1/2 right-[-5%] -translate-y-1/2 w-[650px] h-[650px] rounded-full bg-[#A5DFD6]"></div>
+                <div class="absolute top-[52%] right-[5%] -translate-y-1/2 w-[450px] h-[450px] rounded-full bg-[#75DAC9]"></div>
+                
+                <!-- Image -->
+                <img src="{{ url_for('static', filename='img/auth_illustration_new.png') }}" 
+                     alt="Workspace" 
+                     class="relative z-10 w-[70%] max-w-[400px] object-contain ml-8 -mt-20 drop-shadow-2xl floating">
+            </div>
+            
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-12px); }
+    }
+    .floating { animation: float 6s ease-in-out infinite; }
+</style>
+{% endblock %}

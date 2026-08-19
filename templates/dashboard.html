@@ -1,0 +1,109 @@
+{% extends 'dashboard_base.html' %}
+
+{% block dashboard_content %}
+<!-- Welcome Section -->
+<div class="mb-10">
+    <h1 class="text-3xl font-extrabold text-gray-900 mb-2">Hi, {{ current_user.name.split()[0] }}! 👋</h1>
+    <p class="text-gray-500">Welcome back! Here's what's happening with your healthcare journey today.</p>
+</div>
+
+<!-- Stats Overview -->
+<div class="grid lg:grid-cols-3 gap-6 mb-10">
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+        <div class="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary">
+            <i class="fa-solid fa-notes-medical text-xl"></i>
+        </div>
+        <div>
+            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Medicines Compared</p>
+            <p class="text-2xl font-extrabold text-gray-900">24</p>
+        </div>
+    </div>
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+        <div class="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center text-green-600">
+            <i class="fa-solid fa-piggy-bank text-xl"></i>
+        </div>
+        <div>
+            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Estimated Savings</p>
+            <p class="text-2xl font-extrabold text-gray-900">₹450</p>
+        </div>
+    </div>
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
+        <div class="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center text-blue-600">
+            <i class="fa-solid fa-store text-xl"></i>
+        </div>
+        <div>
+            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Pharmacies Near You</p>
+            <p class="text-2xl font-extrabold text-gray-900">12</p>
+        </div>
+    </div>
+</div>
+
+<!-- Main Action Card -->
+<div class="bg-primary rounded-3xl p-8 sm:p-12 text-white relative overflow-hidden shadow-2xl mb-10">
+    <div class="relative z-10 max-w-2xl">
+        <h2 class="text-4xl font-extrabold mb-4 leading-tight">Start Finding Medicines</h2>
+        <p class="text-white/80 text-lg mb-8 leading-relaxed">
+            Compare prices across verified retailers and discover generic alternatives in seconds. Save more on your healthcare journey.
+        </p>
+        <div class="flex flex-wrap gap-4">
+            <a href="{{ url_for('search') }}" class="bg-white text-primary px-8 py-3 rounded-full font-bold hover:bg-gray-100 transition shadow-lg flex items-center gap-2">
+                <i class="fa-solid fa-magnifying-glass"></i> Search Now
+            </a>
+        </div>
+    </div>
+    <div class="absolute right-0 bottom-0 opacity-10 transform translate-x-1/4 translate-y-1/4">
+        <i class="fa-solid fa-pills text-[300px]"></i>
+    </div>
+</div>
+
+<!-- Nearby Map Section -->
+<div id="nearby-stores" class="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h3 class="text-xl font-bold text-gray-900">Nearby Medical Stores</h3>
+            <p class="text-sm text-gray-500">Showing locations near your synchronized real-time location.</p>
+        </div>
+        <button class="text-primary font-bold text-sm hover:underline">View All Stores</button>
+    </div>
+    <div id="map" class="h-80 w-full rounded-2xl bg-gray-100 border border-gray-200 overflow-hidden z-20"></div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const lat = {{ session.lat or 28.6139 }};
+        const lon = {{ session.lng or 77.2090 }};
+        
+        const map = L.map('map').setView([lat, lon], 14);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        L.marker([lat, lon]).addTo(map)
+            .bindPopup('<b>You are here</b>')
+            .openPopup();
+            
+        // Fetch real data from backend
+        fetch('/api/nearby-stores')
+            .then(response => response.json())
+            .then(stores => {
+                if (stores.error) {
+                    console.error(stores.error);
+                    return;
+                }
+                stores.forEach(store => {
+                    // Extract lat/lng from store data if available, or use mock offset for visualization
+                    // In a real app, the API would return coordinates.
+                    const sLat = lat + (Math.random() - 0.5) * 0.01;
+                    const sLon = lon + (Math.random() - 0.5) * 0.01;
+                    
+                    L.marker([sLat, sLon]).addTo(map)
+                        .bindPopup(`<b>${store.name}</b><br>Distance: ${store.distance}<br>Price Range: ${store.price_range}`);
+                });
+            });
+    });
+</script>
+{% endblock %}

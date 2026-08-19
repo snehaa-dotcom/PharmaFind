@@ -1,0 +1,501 @@
+{% extends 'dashboard_base.html' %}
+{% block title %}Retailer Locator - PharmaFind{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    /* ── Layout ── */
+    .locator-wrapper {
+        display: flex;
+        height: calc(100vh - 80px);
+        gap: 0;
+        margin: -1.5rem -2.5rem;
+        overflow: hidden;
+    }
+    /* ── Sidebar ── */
+    .locator-sidebar {
+        width: 380px;
+        flex-shrink: 0;
+        background: #fff;
+        border-right: 1px solid #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        z-index: 10;
+    }
+    .sidebar-header {
+        padding: 20px 20px 16px;
+        border-bottom: 1px solid #f1f5f9;
+        background: #fff;
+        flex-shrink: 0;
+    }
+    .sidebar-search {
+        position: relative;
+        margin-bottom: 12px;
+    }
+    .sidebar-search input {
+        width: 100%;
+        padding: 10px 14px 10px 38px;
+        border: 1.5px solid #e2e8f0;
+        border-radius: 12px;
+        font-size: 13px;
+        font-family: 'Inter', sans-serif;
+        color: #1e293b;
+        background: #f8fafc;
+        outline: none;
+        transition: border-color 0.2s;
+        box-sizing: border-box;
+    }
+    .sidebar-search input:focus { border-color: #0D9488; background: #fff; }
+    .sidebar-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 13px; }
+    .radius-btns { display: flex; gap: 6px; }
+    .radius-btn {
+        flex: 1; padding: 6px 4px; border: 1.5px solid #e2e8f0;
+        border-radius: 8px; font-size: 11px; font-weight: 700;
+        color: #64748b; background: #f8fafc; cursor: pointer;
+        transition: all 0.2s; text-align: center;
+    }
+    .radius-btn.active { border-color: #0D9488; background: #f0fdfa; color: #0D9488; }
+    .sidebar-stats {
+        padding: 10px 20px;
+        background: #f8fafc;
+        border-bottom: 1px solid #f1f5f9;
+        font-size: 12px;
+        color: #64748b;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+    }
+    /* ── Card List ── */
+    .pharmacy-cards-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .pharmacy-cards-list::-webkit-scrollbar { width: 4px; }
+    .pharmacy-cards-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+
+    .pharm-card {
+        background: #fff;
+        border: 1.5px solid #f1f5f9;
+        border-radius: 16px;
+        padding: 14px;
+        cursor: pointer;
+        transition: all 0.2s cubic-bezier(0.4,0,0.2,1);
+        position: relative;
+        overflow: hidden;
+    }
+    .pharm-card:hover { border-color: #99f6e4; box-shadow: 0 4px 20px rgba(13,148,136,0.1); transform: translateY(-1px); }
+    .pharm-card.active { border-color: #0D9488; background: #f0fdfa; box-shadow: 0 6px 24px rgba(13,148,136,0.15); }
+    .pharm-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+    .pharm-name { font-weight: 800; font-size: 13.5px; color: #0f172a; line-height: 1.3; }
+    .dist-badge {
+        background: #f0fdfa; color: #0D9488; border: 1px solid #99f6e4;
+        padding: 3px 8px; border-radius: 20px; font-size: 10px;
+        font-weight: 800; white-space: nowrap; flex-shrink: 0;
+    }
+    .pharm-addr { font-size: 11.5px; color: #64748b; margin-bottom: 8px; display: flex; gap: 5px; align-items: flex-start; }
+    .pharm-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .meta-chip {
+        display: flex; align-items: center; gap: 4px;
+        padding: 3px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+    }
+    .chip-rating { background: #fef9c3; color: #854d0e; }
+    .chip-open { background: #dcfce7; color: #166534; }
+    .chip-closed { background: #fee2e2; color: #991b1b; }
+    .chip-type { background: #ede9fe; color: #5b21b6; }
+    .chip-phone { background: #e0f2fe; color: #0369a1; }
+    .pharm-actions { display: flex; gap: 6px; }
+    .btn-directions {
+        flex: 1; padding: 7px; background: #0D9488; color: #fff;
+        border: none; border-radius: 9px; font-size: 11px; font-weight: 700;
+        cursor: pointer; transition: background 0.2s; text-decoration: none;
+        text-align: center; display: flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .btn-directions:hover { background: #0f766e; }
+    .btn-compare {
+        flex: 1; padding: 7px; background: #fff; color: #0D9488;
+        border: 1.5px solid #0D9488; border-radius: 9px; font-size: 11px; font-weight: 700;
+        cursor: pointer; transition: all 0.2s; text-decoration: none;
+        text-align: center; display: flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .btn-compare:hover { background: #f0fdfa; }
+
+    /* ── Map ── */
+    .locator-map-wrap {
+        flex: 1;
+        position: relative;
+        overflow: hidden;
+    }
+    #map {
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+    }
+    .map-fab {
+        position: absolute;
+        bottom: 24px;
+        right: 24px;
+        z-index: 500;
+        background: #0D9488;
+        color: white;
+        border: none;
+        padding: 12px 18px;
+        border-radius: 50px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 8px 24px rgba(13,148,136,0.4);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.2s;
+        font-family: 'Inter', sans-serif;
+    }
+    .map-fab:hover { background: #0f766e; transform: translateY(-2px); }
+
+    /* Loading skeleton */
+    .skeleton {
+        background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+        background-size: 200% 100%;
+        animation: shimmer 1.5s infinite;
+        border-radius: 8px;
+    }
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* Custom Leaflet markers */
+    .user-marker { width: 18px; height: 18px; background: #2563eb; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 4px rgba(37,99,235,0.25); animation: pulse-blue 2s ease-out infinite; }
+    @keyframes pulse-blue { 0%,100%{box-shadow:0 0 0 4px rgba(37,99,235,0.25)} 50%{box-shadow:0 0 0 10px rgba(37,99,235,0.05)} }
+    .pharm-marker { width: 32px; height: 32px; background: #0D9488; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 3px solid #fff; box-shadow: 0 4px 12px rgba(13,148,136,0.4); display:flex; align-items:center; justify-content:center; transition: transform 0.2s; }
+    .pharm-marker.active { background: #dc2626; transform: rotate(-45deg) scale(1.2); }
+    .pharm-marker-inner { transform: rotate(45deg); color: #fff; font-size: 14px; }
+    @media (max-width: 768px) {
+        .locator-wrapper { flex-direction: column; }
+        .locator-sidebar { width: 100%; height: 45vh; border-right: none; border-bottom: 1px solid #e2e8f0; }
+        .locator-map-wrap { flex: 1; min-height: 55vh; }
+    }
+</style>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="locator-wrapper">
+
+    <!-- ─── Sidebar ─── -->
+    <div class="locator-sidebar">
+        <div class="sidebar-header">
+            <h2 style="font-size:17px;font-weight:800;color:#0f172a;margin-bottom:12px;display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-map-location-dot" style="color:#0D9488;"></i> Retailer Locator
+            </h2>
+            <div class="sidebar-search">
+                <i class="fas fa-search"></i>
+                <input type="text" id="med-filter" placeholder="Filter by medicine (e.g. Dolo 650)..." />
+            </div>
+            <div class="radius-btns" id="radius-btns">
+                <button class="radius-btn" data-km="10" onclick="setRadius(10,this)">10 km</button>
+                <button class="radius-btn" data-km="25" onclick="setRadius(25,this)">25 km</button>
+                <button class="radius-btn active" data-km="50" onclick="setRadius(50,this)">50 km</button>
+            </div>
+        </div>
+        <div class="sidebar-stats" id="sidebar-stats">
+            <i class="fas fa-circle-notch fa-spin" style="color:#0D9488;"></i>
+            <span>Detecting your location...</span>
+        </div>
+        <div class="pharmacy-cards-list" id="cards-list">
+            <!-- Skeleton loaders -->
+            <div style="display:flex;flex-direction:column;gap:10px;padding:4px;">
+                {% for i in range(4) %}
+                <div style="border:1.5px solid #f1f5f9;border-radius:16px;padding:14px;">
+                    <div class="skeleton" style="height:14px;width:70%;margin-bottom:8px;"></div>
+                    <div class="skeleton" style="height:10px;width:90%;margin-bottom:6px;"></div>
+                    <div class="skeleton" style="height:10px;width:55%;margin-bottom:10px;"></div>
+                    <div style="display:flex;gap:6px;"><div class="skeleton" style="height:28px;flex:1;border-radius:9px;"></div><div class="skeleton" style="height:28px;flex:1;border-radius:9px;"></div></div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── Map ─── -->
+    <div class="locator-map-wrap">
+        <div id="map"></div>
+        <button class="map-fab" onclick="recenterMap()">
+            <i class="fas fa-crosshairs"></i> My Location
+        </button>
+    </div>
+</div>
+
+<script>
+let map, userPos, allPharmacies = [], markers = [], activeIndex = -1, currentRadius = 50;
+const DEFAULT_LOC = { lat: 22.7196, lng: 75.8577 };
+
+/* ── Init ── */
+document.addEventListener('DOMContentLoaded', () => {
+    initMap();
+    geolocate();
+    document.getElementById('med-filter').addEventListener('input', filterByMedicine);
+});
+
+function initMap() {
+    const loc = DEFAULT_LOC;
+    map = L.map('map', { zoomControl: false }).setView([loc.lat, loc.lng], 13);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+        maxZoom: 19
+    }).addTo(map);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+}
+
+function geolocate() {
+    if (!navigator.geolocation) { useDefaultLoc(); return; }
+    navigator.geolocation.getCurrentPosition(
+        pos => {
+            userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            onLocationReady();
+        },
+        () => useDefaultLoc(),
+        { timeout: 8000, enableHighAccuracy: true }
+    );
+}
+
+function useDefaultLoc() {
+    const stored_lat = parseFloat('{{ session.lat or "0" }}');
+    const stored_lng = parseFloat('{{ session.lng or "0" }}');
+    userPos = (stored_lat && stored_lng) ? { lat: stored_lat, lng: stored_lng } : DEFAULT_LOC;
+    onLocationReady();
+}
+
+function onLocationReady() {
+    map.setView([userPos.lat, userPos.lng], 14);
+    placeUserMarker();
+    fetchPharmacies(currentRadius);
+}
+
+function placeUserMarker() {
+    const userIcon = L.divIcon({ html: '<div class="user-marker"></div>', className:'', iconSize:[18,18], iconAnchor:[9,9] });
+    L.marker([userPos.lat, userPos.lng], { icon: userIcon })
+        .addTo(map)
+        .bindPopup('<b style="font-family:Inter">📍 You are here</b>').openPopup();
+}
+
+function recenterMap() {
+    if (userPos) map.flyTo([userPos.lat, userPos.lng], 14, { duration: 1.2 });
+}
+
+/* ── Radius ── */
+function setRadius(km, btn) {
+    currentRadius = km;
+    document.querySelectorAll('.radius-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    clearMarkers();
+    document.getElementById('cards-list').innerHTML = '<div style="text-align:center;padding:30px;color:#64748b;font-size:13px;font-weight:600;"><i class="fas fa-circle-notch fa-spin" style="font-size:24px;color:#0D9488;display:block;margin-bottom:12px;"></i>Loading pharmacies...</div>';
+    fetchPharmacies(km);
+}
+
+/* ── Fetch ── */
+function fetchPharmacies(radius) {
+    if (!userPos) { setTimeout(() => fetchPharmacies(radius), 500); return; }
+    const url = `/api/pharmacies?lat=${userPos.lat}&lon=${userPos.lng}&radius=${radius}`;
+    setStats(`<i class="fas fa-circle-notch fa-spin" style="color:#0D9488;"></i> <span>Fetching pharmacies within ${radius} km...</span>`);
+    fetch(url)
+        .then(r => r.json())
+        .then(data => {
+            allPharmacies = data.retailers || [];
+            if (allPharmacies.length > 0) {
+                renderAll(allPharmacies);
+                setStats(`<i class="fas fa-check-circle" style="color:#16a34a;"></i> <span><b>${allPharmacies.length}</b> pharmacies found within ${radius} km</span>`);
+            } else {
+                showEmpty();
+                setStats(`<i class="fas fa-exclamation-circle" style="color:#dc2626;"></i> <span>No pharmacies found. Try a larger radius.</span>`);
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            showEmpty('Error loading pharmacies. Please try again.');
+            setStats(`<i class="fas fa-times-circle" style="color:#dc2626;"></i> <span>Connection error</span>`);
+        });
+}
+
+/* ── Filter ── */
+function filterByMedicine() {
+    const q = document.getElementById('med-filter').value.toLowerCase().trim();
+    if (!q) { renderAll(allPharmacies); return; }
+    fetch(`/api/search-meds?q=${encodeURIComponent(q)}`)
+        .then(r => r.json())
+        .then(meds => {
+            if (!meds.length) {
+                setStats(`<i class="fas fa-info-circle" style="color:#0369a1;"></i> <span>No medicines matched "<b>${q}</b>"</span>`);
+                return;
+            }
+            // For now just show all pharmacies but highlight - full integration
+            setStats(`<i class="fas fa-pills" style="color:#0D9488;"></i> <span>Showing pharmacies for "<b>${q}</b>"</span>`);
+            renderAll(allPharmacies);
+        });
+}
+
+/* ── Render ── */
+function renderAll(pharmacies) {
+    clearMarkers();
+    const list = document.getElementById('cards-list');
+    list.innerHTML = '';
+
+    const bounds = [[userPos.lat, userPos.lng]];
+
+    pharmacies.forEach((p, idx) => {
+        // Card
+        const card = createCard(p, idx);
+        list.appendChild(card);
+
+        // Map marker
+        const marker = createMarker(p, idx);
+        markers.push(marker);
+        bounds.push([p.lat, p.lon]);
+    });
+
+    if (bounds.length > 1 && pharmacies.length <= 20) {
+        try { map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 }); } catch(e) {}
+    }
+}
+
+function createCard(p, idx) {
+    const card = document.createElement('div');
+    card.className = 'pharm-card';
+    card.id = `card-${idx}`;
+
+    const isOpen = isPharmacyOpen(p.opening_hours);
+    const openChip = p.opening_hours
+        ? `<span class="meta-chip ${isOpen ? 'chip-open' : 'chip-closed'}"><i class="fas fa-circle" style="font-size:7px;"></i> ${isOpen ? 'Open' : 'Closed'}</span>`
+        : '';
+    const ratingStars = renderStars(p.rating);
+    const typeLabel = p.type === 'chemist' ? 'Chemist' : p.type === 'hospital' ? 'Hospital' : 'Pharmacy';
+    const phoneChip = p.phone
+        ? `<span class="meta-chip chip-phone"><i class="fas fa-phone" style="font-size:9px;"></i> ${p.phone}</span>`
+        : '';
+    const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
+
+    card.innerHTML = `
+        <div class="pharm-card-header">
+            <div class="pharm-name"><i class="fas fa-store" style="color:#0D9488;margin-right:5px;font-size:11px;"></i>${p.name}</div>
+            <div class="dist-badge"><i class="fas fa-location-dot" style="font-size:9px;"></i> ${p.distance.toFixed(1)} km</div>
+        </div>
+        <div class="pharm-addr">
+            <i class="fas fa-map-marker-alt" style="color:#94a3b8;font-size:10px;margin-top:1px;flex-shrink:0;"></i>
+            <span>${p.address || 'Address not available'}</span>
+        </div>
+        <div class="pharm-meta">
+            <span class="meta-chip chip-rating"><i class="fas fa-star" style="font-size:9px;"></i> ${p.rating} ${ratingStars}</span>
+            <span class="meta-chip chip-type"><i class="fas fa-clinic-medical" style="font-size:9px;"></i> ${typeLabel}</span>
+            ${openChip}
+            ${phoneChip}
+        </div>
+        <div class="pharm-actions">
+            <a href="${dirUrl}" target="_blank" class="btn-directions">
+                <i class="fas fa-diamond-turn-right"></i> Directions
+            </a>
+            <a href="/search?q=" class="btn-compare" onclick="event.preventDefault();window.location='/search?q='">
+                <i class="fas fa-tags"></i> Compare
+            </a>
+        </div>
+    `;
+
+    card.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        activateCard(idx);
+        map.flyTo([p.lat, p.lon], 16, { duration: 0.8 });
+        if (markers[idx]) markers[idx].openPopup();
+    });
+
+    return card;
+}
+
+function createMarker(p, idx) {
+    const icon = L.divIcon({
+        html: `<div class="pharm-marker"><div class="pharm-marker-inner"><i class="fas fa-prescription-bottle-medical" style="font-size:12px;"></i></div></div>`,
+        className: '', iconSize: [32, 38], iconAnchor: [16, 38], popupAnchor: [0, -40]
+    });
+
+    const marker = L.marker([p.lat, p.lon], { icon }).addTo(map);
+    const isOpen = isPharmacyOpen(p.opening_hours);
+    marker.bindPopup(`
+        <div style="font-family:'Inter',sans-serif;min-width:180px;padding:4px;">
+            <p style="font-weight:800;font-size:13px;color:#0f172a;margin:0 0 4px;">${p.name}</p>
+            <p style="font-size:11px;color:#64748b;margin:0 0 6px;">${p.address || ''}</p>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+                <span style="background:#fef9c3;color:#854d0e;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;">⭐ ${p.rating}</span>
+                <span style="background:${isOpen ? '#dcfce7' : '#fee2e2'};color:${isOpen ? '#166534' : '#991b1b'};padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;">${isOpen ? '✓ Open' : '✗ Closed'}</span>
+            </div>
+            <p style="font-size:11px;font-weight:700;color:#0D9488;margin:0;"><i class="fas fa-location-dot"></i> ${p.distance.toFixed(1)} km away</p>
+            ${p.phone ? `<p style="font-size:10px;color:#0369a1;margin:4px 0 0;"><i class="fas fa-phone"></i> ${p.phone}</p>` : ''}
+            <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}" target="_blank"
+               style="display:block;margin-top:8px;padding:6px;background:#0D9488;color:#fff;border-radius:8px;font-size:11px;font-weight:700;text-align:center;text-decoration:none;">
+                <i class="fas fa-diamond-turn-right"></i> Get Directions
+            </a>
+        </div>
+    `, { maxWidth: 240 });
+
+    marker.on('click', () => {
+        activateCard(idx);
+        const cardEl = document.getElementById(`card-${idx}`);
+        if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    return marker;
+}
+
+function activateCard(idx) {
+    activeIndex = idx;
+    document.querySelectorAll('.pharm-card').forEach((c, i) => {
+        c.classList.toggle('active', i === idx);
+    });
+    markers.forEach((m, i) => {
+        const el = m.getElement();
+        if (el) {
+            const dot = el.querySelector('.pharm-marker');
+            if (dot) dot.classList.toggle('active', i === idx);
+        }
+    });
+}
+
+function clearMarkers() {
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+}
+
+/* ── Helpers ── */
+function isPharmacyOpen(hours) {
+    if (!hours) return true; // assume open if no data
+    const now = new Date();
+    const h = now.getHours();
+    return h >= 8 && h < 22; // simple heuristic
+}
+
+function renderStars(rating) {
+    const full = Math.floor(rating);
+    return '★'.repeat(full) + (rating % 1 >= 0.5 ? '½' : '');
+}
+
+function setStats(html) {
+    document.getElementById('sidebar-stats').innerHTML = html;
+}
+
+function showEmpty(msg) {
+    document.getElementById('cards-list').innerHTML = `
+        <div style="text-align:center;padding:40px 20px;">
+            <div style="width:60px;height:60px;background:#f1f5f9;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;">
+                <i class="fas fa-store-slash" style="font-size:24px;color:#94a3b8;"></i>
+            </div>
+            <p style="font-weight:800;font-size:15px;color:#1e293b;margin-bottom:6px;">No pharmacies found</p>
+            <p style="font-size:13px;color:#64748b;margin-bottom:16px;">${msg || 'Try increasing the radius or check your location settings.'}</p>
+            <button onclick="setRadius(50, document.querySelector('[data-km=\\'50\\']'))" style="padding:8px 20px;background:#0D9488;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;font-family:Inter,sans-serif;">
+                Try 50 km radius
+            </button>
+        </div>
+    `;
+}
+</script>
+{% endblock %}

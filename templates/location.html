@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}Location Permission - PharmaFind{% endblock %}
+
+{% block body_content %}
+<div class="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+    <div class="max-w-md w-full bg-white rounded-[2.5rem] shadow-2xl p-10 text-center border border-gray-100">
+        <div class="w-20 h-20 bg-primary/10 rounded-3xl flex items-center justify-center text-primary mx-auto mb-8">
+            <i class="fa-solid fa-location-dot text-4xl"></i>
+        </div>
+        
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-4">Location Access 📍</h1>
+        <p class="text-slate-500 mb-10 leading-relaxed">
+            Allow location access to find nearby medical stores and compare medicine prices accurately.
+        </p>
+
+        <div class="space-y-4">
+            <button id="allow-location" class="w-full bg-primary text-white py-4 rounded-xl font-bold text-lg hover:shadow-xl hover:bg-primary/90 transition transform hover:-translate-y-0.5 active:scale-95 shadow-lg shadow-primary/20 flex items-center justify-center gap-3">
+                <i class="fa-solid fa-crosshairs"></i> Allow Location Access
+            </button>
+            <a href="{{ url_for('dashboard') }}" class="block text-slate-400 font-bold hover:text-gray-600 transition text-sm py-2">
+                Skip for now (Limited features)
+            </a>
+        </div>
+        
+        <div id="status" class="mt-6 text-sm font-medium hidden">
+            <!-- Dynamic status messages -->
+        </div>
+    </div>
+</div>
+
+<script>
+    const statusDiv = document.getElementById('status');
+    const allowBtn = document.getElementById('allow-location');
+
+    function updateStatus(msg, isError = false) {
+        statusDiv.innerText = msg;
+        statusDiv.style.color = isError ? '#ef4444' : '#0D9488';
+        statusDiv.classList.remove('hidden');
+    }
+
+    allowBtn.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+            updateStatus('Geolocation is not supported by your browser.', true);
+            return;
+        }
+
+        updateStatus('Requesting access...');
+        allowBtn.disabled = true;
+        allowBtn.style.opacity = '0.7';
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const { latitude, longitude } = position.coords;
+                updateStatus('Location secured! Syncing...');
+                
+                // Store in localStorage for frontend
+                localStorage.setItem('user_lat', latitude);
+                localStorage.setItem('user_lng', longitude);
+
+                // Send to backend to store in session
+                fetch('/set-location', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lat: latitude, lng: longitude })
+                }).then(response => {
+                    if (response.ok) {
+                        window.location.href = "{{ url_for('dashboard') }}";
+                    } else {
+                        updateStatus('Error syncing with server.', true);
+                        allowBtn.disabled = false;
+                        allowBtn.style.opacity = '1';
+                    }
+                });
+            },
+            (error) => {
+                updateStatus('Permission denied or error occurring.', true);
+                allowBtn.disabled = false;
+                allowBtn.style.opacity = '1';
+                console.error(error);
+            }
+        );
+    });
+</script>
+{% endblock %}

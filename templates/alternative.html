@@ -1,0 +1,457 @@
+{% extends 'dashboard_base.html' %}
+
+{% block title %}Generic Substitutes - PharmaFind{% endblock %}
+
+{% block head %}
+<!-- Leaflet Maps CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+    .substitute-badge {
+        background: linear-gradient(135deg, #14B8A6 0%, #0D9488 100%);
+        color: white;
+    }
+    .savings-badge {
+        background: #DCFCE7;
+        color: #15803D;
+        border: 1px solid #BBF7D0;
+    }
+    .original-badge {
+        background: #F1F5F9;
+        color: #475569;
+    }
+    
+    /* Sliding Pharmacy Drawer */
+    .drawer-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(15, 23, 42, 0.4);
+        backdrop-filter: blur(4px);
+        z-index: 1000;
+        opacity: 0;
+        visibility: hidden;
+        transition: all 0.3s ease;
+    }
+    .drawer-overlay.active {
+        opacity: 1;
+        visibility: visible;
+    }
+    .pharmacy-drawer {
+        position: fixed;
+        top: 0;
+        right: -460px;
+        width: 450px;
+        height: 100%;
+        background: white;
+        box-shadow: -10px 0 30px rgba(0, 0, 0, 0.1);
+        z-index: 1001;
+        transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        display: flex;
+        flex-direction: column;
+    }
+    .pharmacy-drawer.active {
+        right: 0;
+    }
+    #drawer-map {
+        height: 180px;
+        width: 100%;
+        border-radius: 16px;
+        margin-bottom: 1.5rem;
+        border: 1px solid var(--glass-border);
+    }
+</style>
+{% endblock %}
+
+{% block dashboard_content %}
+<div class="mb-8">
+    <h1 class="text-3xl font-extrabold text-slate-800 tracking-tight mb-2">Substitute Recommendation Engine</h1>
+    <p class="text-slate-500">Search any branded medicine to detect its salt composition and find cost-effective generic substitutes, local prices, and nearby inventory.</p>
+</div>
+
+<!-- Search Console -->
+<div class="glass-card mb-8">
+    <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+        <i class="fas fa-search text-teal-600"></i> Search Branded Medicine
+    </h3>
+    <form action="{{ url_for('alternative') }}" method="GET" class="flex flex-col md:flex-row gap-3">
+        <div class="relative flex-1">
+            <input type="text" 
+                   name="q" 
+                   value="{{ query }}" 
+                   placeholder="Type medicine name (e.g., Dolo 650, Crocin, Okacet, Cheston Cold...)" 
+                   autocomplete="off"
+                   class="w-full px-5 py-3.5 pl-12 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white shadow-sm transition-all"
+            />
+            <i class="fas fa-prescription-bottle-alt absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-lg"></i>
+        </div>
+        <button type="submit" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-8 py-3.5 rounded-2xl shadow-lg hover:shadow-teal-500/20 transition-all flex items-center justify-center gap-2">
+            <i class="fas fa-atom"></i> Find Alternatives
+        </button>
+    </form>
+    
+    <!-- Quick Tag Recommendations -->
+    <div class="mt-4 flex flex-wrap items-center gap-2">
+        <span class="text-sm font-semibold text-slate-500">Popular Searches:</span>
+        <a href="{{ url_for('alternative') }}?q=Dolo 650" class="px-3.5 py-1.5 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 rounded-full text-xs font-semibold tracking-wide transition-all border border-slate-200">Dolo 650</a>
+        <a href="{{ url_for('alternative') }}?q=Crocin" class="px-3.5 py-1.5 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 rounded-full text-xs font-semibold tracking-wide transition-all border border-slate-200">Crocin</a>
+        <a href="{{ url_for('alternative') }}?q=Okacet" class="px-3.5 py-1.5 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 rounded-full text-xs font-semibold tracking-wide transition-all border border-slate-200">Okacet</a>
+        <a href="{{ url_for('alternative') }}?q=Cheston Cold" class="px-3.5 py-1.5 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 rounded-full text-xs font-semibold tracking-wide transition-all border border-slate-200">Cheston Cold</a>
+        <a href="{{ url_for('alternative') }}?q=Aspirin" class="px-3.5 py-1.5 bg-slate-100 hover:bg-teal-50 text-slate-700 hover:text-teal-700 rounded-full text-xs font-semibold tracking-wide transition-all border border-slate-200">Aspirin</a>
+    </div>
+</div>
+
+{% if query %}
+    {% if original_med %}
+        <!-- Split Results Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Left Side: Original Choice details -->
+            <div class="lg:col-span-1">
+                <div class="glass-card border-t-4 border-slate-400 sticky top-4">
+                    <span class="px-3 py-1 original-badge rounded-full text-xs font-extrabold tracking-wider uppercase mb-4 inline-block">Current Choice</span>
+                    <h2 class="text-2xl font-black text-slate-800 mb-1">{{ original_med.name }}</h2>
+                    <p class="text-xs text-slate-500 font-semibold mb-3">{{ original_med.manufacturer or 'Manufacturer Unspecified' }}</p>
+                    
+                    <div class="py-3.5 px-4 bg-slate-50 rounded-2xl mb-4 border border-slate-100">
+                        <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-1">Active Ingredient</span>
+                        <span class="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                            <i class="fas fa-dna text-teal-600"></i> {{ original_med.salt_composition }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Dosage</span>
+                            <span class="text-xs font-bold text-slate-700">{{ original_med.dosage or 'Standard' }}</span>
+                        </div>
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Est. Avg Cost</span>
+                            <span class="text-xs font-bold text-slate-700">₹85.00</span>
+                        </div>
+                    </div>
+                    
+                    <p class="text-sm text-slate-500 leading-relaxed mb-4">
+                        {{ original_med.description }}
+                    </p>
+                    
+                    <div class="pt-4 border-t border-slate-100">
+                        <span class="text-xs font-bold text-slate-400 block mb-2">Symptom Mapping</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            {% if original_med.symptoms_treated %}
+                                {% for sym in original_med.symptoms_treated.split(',') %}
+                                    <span class="px-2.5 py-1 bg-teal-50 text-teal-700 text-[10px] font-bold rounded-lg border border-teal-100/50">{{ sym.strip() }}</span>
+                                {% endfor %}
+                            {% else %}
+                                <span class="px-2.5 py-1 bg-slate-50 text-slate-600 text-[10px] font-bold rounded-lg">General Care</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side: Substitutes Grid -->
+            <div class="lg:col-span-2">
+                <h3 class="text-xl font-extrabold text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="fas fa-share-nodes text-teal-600"></i> Matching Generic Substitutes
+                    <span class="text-xs bg-teal-100 text-teal-700 px-2.5 py-1 rounded-full font-bold">{{ alternatives|length }} Found</span>
+                </h3>
+
+                {% if alternatives %}
+                    <div class="flex flex-col gap-4">
+                        {% for alt in alternatives %}
+                            <div class="glass-card relative overflow-hidden transition-all duration-300 hover:-translate-y-1">
+                                <!-- Percentage savings indicator -->
+                                <div class="absolute top-0 right-0 py-1.5 px-4 savings-badge rounded-bl-2xl text-[11px] font-extrabold flex items-center gap-1">
+                                    <i class="fas fa-piggy-bank"></i> Save up to 45%
+                                </div>
+                                
+                                <div class="flex flex-col sm:flex-row justify-between items-start gap-4 mb-4">
+                                    <div>
+                                        <div class="flex items-center gap-2 mb-1.5">
+                                            <span class="w-8 h-8 rounded-full bg-teal-50 text-teal-600 flex items-center justify-center text-sm">
+                                                <i class="fas fa-capsules"></i>
+                                            </span>
+                                            <h4 class="text-lg font-extrabold text-slate-800">{{ alt.name }}</h4>
+                                            {% if loop.first %}
+                                                <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[9px] font-bold tracking-wider uppercase rounded">Cheapest</span>
+                                            {% endif %}
+                                        </div>
+                                        <p class="text-xs text-slate-500 font-semibold mb-2">Mfg: {{ alt.manufacturer or 'Cipla Laboratories' }} | Dosage: {{ alt.dosage or 'Standard' }}</p>
+                                        <p class="text-xs text-teal-700 font-bold bg-teal-50/70 border border-teal-100/50 py-1 px-3 rounded-lg inline-flex items-center gap-1.5">
+                                            <i class="fas fa-vial text-[10px]"></i> Same composition: <strong class="underline">{{ alt.salt_composition }}</strong>
+                                        </p>
+                                    </div>
+                                    <div class="text-left sm:text-right pt-2 sm:pt-0">
+                                        <span class="text-xs text-slate-400 block font-bold">Est. Generic Price</span>
+                                        <span class="text-2xl font-black text-slate-800">₹{{ range(28, 56)|random }}.00</span>
+                                        <span class="text-[10px] text-slate-400 block font-semibold">per unit pack</span>
+                                    </div>
+                                </div>
+
+                                <div class="pt-4 border-t border-slate-100 flex flex-wrap gap-2 items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-bold flex items-center gap-1 border border-emerald-100">
+                                            <i class="fas fa-check-circle"></i> In Stock
+                                        </span>
+                                        <span class="text-xs text-slate-400 font-semibold flex items-center gap-1">
+                                            <i class="fas fa-map-marker-alt text-teal-600"></i> Within 30 km
+                                        </span>
+                                    </div>
+                                    
+                                    <div class="flex flex-wrap gap-2">
+                                        <a href="{{ url_for('search') }}?q={{ alt.name }}" class="px-4 py-2 border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-800 font-bold rounded-full text-xs transition-all shadow-sm flex items-center gap-1 bg-white">
+                                            <i class="fas fa-magnifying-glass-dollar"></i> Search Price
+                                        </a>
+                                        <a href="{{ url_for('search') }}?q={{ alt.name }}" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-full text-xs transition-all shadow-md flex items-center gap-1">
+                                            <i class="fas fa-balance-scale"></i> Compare
+                                        </a>
+                                        <button onclick="openPharmacyDrawer({{ alt.id }}, '{{ alt.name }}')" class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-full text-xs transition-all shadow-md flex items-center gap-1.5">
+                                            <i class="fas fa-store"></i> View Nearby Pharmacies
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="glass-card text-center py-12 px-6">
+                        <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center text-2xl text-slate-400 mx-auto mb-4">
+                            <i class="fas fa-search-minus"></i>
+                        </div>
+                        <h4 class="text-lg font-bold text-slate-700 mb-1">No Alternatives Registered Locally</h4>
+                        <p class="text-sm text-slate-500 mb-4">We could not match any alternatives with the exact composition in the local inventory.</p>
+                        <a href="{{ url_for('alternative') }}?q=Dolo 650" class="btn btn-primary">Try searching Dolo 650</a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    {% else %}
+        <div class="glass-card text-center py-12 px-6">
+            <div class="w-16 h-16 bg-red-50 text-red-500 rounded-full flex items-center justify-center text-2xl mx-auto mb-4">
+                <i class="fas fa-exclamation-triangle"></i>
+            </div>
+            <h4 class="text-lg font-bold text-slate-700 mb-1">Medicine Not Recognized</h4>
+            <p class="text-sm text-slate-500">We could not find database entries or compositions matching "{{ query }}".</p>
+            <div class="mt-4 flex justify-center gap-2">
+                <a href="{{ url_for('alternative') }}" class="btn btn-primary bg-slate-800 hover:bg-slate-900">Back to search</a>
+            </div>
+        </div>
+    {% endif %}
+{% else %}
+    <!-- Initial State illustration or placeholder -->
+    <div class="glass-card text-center py-16 px-6">
+        <div class="w-24 h-24 bg-teal-50 text-teal-600 rounded-full flex items-center justify-center text-4xl mx-auto mb-6 shadow-inner">
+            <i class="fas fa-prescription-bottle-medical"></i>
+        </div>
+        <h2 class="text-2xl font-black text-slate-800 mb-2">Search to Unlock Brand Savings</h2>
+        <p class="text-slate-500 max-w-md mx-auto mb-6">Enter any branded medicine above (e.g. Dolo 650). We will automatically scan chemical structures to locate matching generic substitutes at local stores near you.</p>
+        <div class="flex justify-center gap-3">
+            <a href="{{ url_for('alternative') }}?q=Dolo 650" class="bg-teal-600 hover:bg-teal-700 text-white font-extrabold px-6 py-3 rounded-full text-sm shadow-md transition-all">Try "Dolo 650"</a>
+            <a href="{{ url_for('alternative') }}?q=Cheston Cold" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold px-6 py-3 rounded-full text-sm transition-all">Try "Cheston Cold"</a>
+        </div>
+    </div>
+{% endif %}
+
+<!-- Pharmacy Drawer Sidebar -->
+<div class="drawer-overlay" id="drawer-overlay" onclick="closePharmacyDrawer()"></div>
+<div class="pharmacy-drawer" id="pharmacy-drawer">
+    <!-- Header -->
+    <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+        <div>
+            <h3 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-prescription text-teal-600"></i> Nearby Stockists
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Showing pharmacies within 30 km radius</p>
+        </div>
+        <button onclick="closePharmacyDrawer()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-all">
+            <i class="fas fa-times"></i>
+        </button>
+    </div>
+    
+    <!-- Map Container -->
+    <div class="p-6 pb-2">
+        <div id="drawer-map"></div>
+    </div>
+    
+    <!-- Retailers List -->
+    <div class="flex-1 overflow-y-auto px-6 pb-6">
+        <div class="mb-4">
+            <span class="text-xs font-bold text-slate-400 uppercase tracking-wider block mb-2">Available Stores</span>
+            <div class="flex flex-col gap-3" id="pharmacy-list-anchor">
+                <!-- Javascript populated -->
+                <div class="text-center py-6 text-slate-400 text-sm">
+                    <i class="fas fa-circle-notch animate-spin text-lg mb-2 block"></i> Loading stockists...
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Leaflet JavaScript -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    let drawerMap = null;
+    let mapMarkers = [];
+
+    function openPharmacyDrawer(medId, medName) {
+        document.getElementById('drawer-overlay').classList.add('active');
+        document.getElementById('pharmacy-drawer').classList.add('active');
+        
+        // Populate anchor loading
+        const listAnchor = document.getElementById('pharmacy-list-anchor');
+        listAnchor.innerHTML = `
+            <div class="text-center py-8 text-slate-400 text-sm">
+                <i class="fas fa-circle-notch animate-spin text-teal-600 text-2xl mb-2 block"></i> Loading stockists and nearby prices...
+            </div>
+        `;
+        
+        // Initialize Map
+        setTimeout(() => {
+            if (!drawerMap) {
+                // Default center (user position or fallback)
+                const userLat = parseFloat('{{ session.lat or 28.6139 }}');
+                const userLng = parseFloat('{{ session.lng or 77.2090 }}');
+                
+                drawerMap = L.map('drawer-map', {
+                    zoomControl: false
+                }).setView([userLat, userLng], 12);
+                
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '© OpenStreetMap contributors'
+                }).addTo(drawerMap);
+                
+                // Add zoom control in bottom-right
+                L.control.zoom({ position: 'bottomright' }).addTo(drawerMap);
+            } else {
+                drawerMap.invalidateSize();
+            }
+            
+            // Fetch nearby stockists
+            fetch(`/api/alternative-pharmacies?med_id=${medId}&med_name=${encodeURIComponent(medName)}`)
+                .then(res => res.json())
+                .then(data => {
+                    renderPharmacyData(data);
+                })
+                .catch(err => {
+                    console.error("Error fetching alternative pharmacies:", err);
+                    listAnchor.innerHTML = `
+                        <div class="text-center py-6 text-red-500 text-sm">
+                            <i class="fas fa-exclamation-circle text-2xl mb-2 block"></i> Failed to retrieve stores. Please check connection.
+                        </div>
+                    `;
+                });
+        }, 100);
+    }
+
+    function closePharmacyDrawer() {
+        document.getElementById('drawer-overlay').classList.remove('active');
+        document.getElementById('pharmacy-drawer').classList.remove('active');
+    }
+
+    function renderPharmacyData(data) {
+        const listAnchor = document.getElementById('pharmacy-list-anchor');
+        listAnchor.innerHTML = "";
+        
+        // Clear previous markers
+        mapMarkers.forEach(m => drawerMap.removeLayer(m));
+        mapMarkers = [];
+        
+        const userLat = parseFloat('{{ session.lat or 28.6139 }}');
+        const userLng = parseFloat('{{ session.lng or 77.2090 }}');
+        
+        // Add User Marker
+        const userIcon = L.divIcon({
+            html: `<div class="w-4 h-4 bg-teal-600 rounded-full border-2 border-white shadow-lg animate-ping absolute"></div>
+                   <div class="w-4 h-4 bg-teal-600 rounded-full border-2 border-white shadow-lg relative"></div>`,
+            className: 'custom-user-marker',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+        });
+        const userMarker = L.marker([userLat, userLng], { icon: userIcon }).addTo(drawerMap);
+        userMarker.bindPopup("<b>Your Current Location</b>").openPopup();
+        mapMarkers.push(userMarker);
+        
+        const pharmacies = data.pharmacies || [];
+        
+        if (pharmacies.length === 0) {
+            listAnchor.innerHTML = `
+                <div class="text-center py-6 text-slate-400 text-sm">
+                    <i class="fas fa-store-slash text-2xl mb-2 block"></i> No local stockists found within 30 km.
+                </div>
+            `;
+            drawerMap.setView([userLat, userLng], 12);
+            return;
+        }
+        
+        const bounds = [[userLat, userLng]];
+        
+        pharmacies.forEach((p, idx) => {
+            // Render list card
+            const activeClass = idx === 0 ? 'border-teal-500 bg-teal-50/20' : 'border-slate-100 hover:border-slate-200 bg-white';
+            const priceColor = idx === 0 ? 'text-teal-700' : 'text-slate-800';
+            
+            const card = document.createElement('div');
+            card.className = `p-4 border-2 rounded-2xl transition-all shadow-sm flex justify-between items-start gap-4 ${activeClass}`;
+            card.innerHTML = `
+                <div class="flex-1">
+                    <h5 class="text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                        <i class="fas fa-store text-teal-600 text-xs"></i> ${p.pharmacy_name}
+                    </h5>
+                    <p class="text-[10px] text-slate-400 mt-0.5">${p.address}</p>
+                    <div class="mt-2.5 flex items-center gap-2">
+                        <span class="text-[10px] font-bold text-slate-500 px-2 py-0.5 bg-slate-100 rounded-md">
+                            ${p.distance.toFixed(1)} km away
+                        </span>
+                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-md ${p.stock === 'In Stock' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}">
+                            ${p.stock}
+                        </span>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <span class="text-[10px] text-slate-400 block font-bold">Local Price</span>
+                    <span class="text-lg font-black ${priceColor}">₹${p.price.toFixed(2)}</span>
+                </div>
+            `;
+            
+            card.addEventListener('click', () => {
+                drawerMap.setView([p.lat, p.lon], 15);
+                // Find and open marker popup
+                mapMarkers.forEach(marker => {
+                    if (marker.getLatLng().lat === p.lat && marker.getLatLng().lng === p.lon) {
+                        marker.openPopup();
+                    }
+                });
+            });
+            
+            listAnchor.appendChild(card);
+            
+            // Add Store Marker to Map
+            const storeIcon = L.divIcon({
+                html: `<div class="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center shadow-lg border border-white font-black text-xs hover:scale-110 transition-all">
+                           ₹${Math.round(p.price)}
+                       </div>`,
+                className: 'custom-store-marker',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+            
+            const storeMarker = L.marker([p.lat, p.lon], { icon: storeIcon }).addTo(drawerMap);
+            storeMarker.bindPopup(`
+                <div class="p-1">
+                    <h4 class="font-extrabold text-slate-800 text-xs flex items-center gap-1"><i class="fas fa-store text-teal-600"></i> ${p.pharmacy_name}</h4>
+                    <p class="text-[9px] text-slate-400 mt-0.5">${p.address}</p>
+                    <p class="text-[11px] font-black text-slate-700 mt-1">Price: ₹${p.price.toFixed(2)} (${p.stock})</p>
+                    <p class="text-[10px] text-teal-600 font-bold mt-0.5">${p.distance.toFixed(1)} km away</p>
+                </div>
+            `);
+            
+            mapMarkers.push(storeMarker);
+            bounds.push([p.lat, p.lon]);
+        });
+        
+        // Auto fit map bounds
+        drawerMap.fitBounds(bounds, { padding: [20, 20] });
+    }
+</script>
+{% endblock %}
